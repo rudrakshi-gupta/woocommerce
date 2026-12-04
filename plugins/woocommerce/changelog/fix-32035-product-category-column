@@ -1,0 +1,4 @@
+Significance: patch
+Type: fix
+
+Hide the Categories column and category filter on the Products list when product categories are no longer attached to products.

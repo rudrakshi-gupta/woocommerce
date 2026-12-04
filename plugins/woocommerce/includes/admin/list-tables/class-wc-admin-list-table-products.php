@@ -257,7 +257,9 @@ class WC_Admin_List_Table_Products extends WC_Admin_List_Table {
 		if ( $this->cogs_is_enabled ) {
 			$show_columns['cogs_value'] = __( 'Cost', 'woocommerce' );
 		}
-		$show_columns['product_cat'] = __( 'Categories', 'woocommerce' );
+		if ( is_object_in_taxonomy( 'product', 'product_cat' ) ) {
+			$show_columns['product_cat'] = __( 'Categories', 'woocommerce' );
+		}
 		if ( is_object_in_taxonomy( 'product', 'product_tag' ) ) {
 			$show_columns['product_tag'] = __( 'Tags', 'woocommerce' );
 		}
@@ -524,6 +526,11 @@ class WC_Admin_List_Table_Products extends WC_Admin_List_Table {
 	 * @since 3.5.0
 	 */
 	protected function render_products_category_filter() {
+		// Products can't be filtered by a category taxonomy they no longer use.
+		if ( ! is_object_in_taxonomy( 'product', 'product_cat' ) ) {
+			return;
+		}
+
 		$categories_count = (int) wp_count_terms( 'product_cat' );
 
 		if ( $categories_count <= apply_filters( 'woocommerce_product_category_filter_threshold', 100 ) ) {

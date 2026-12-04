@@ -52,6 +52,78 @@ class WC_Admin_List_Table_Products_Test extends WC_Unit_Test_Case {
 	}
 
 	/**
+	 * @testdox The Categories and Tags columns are only added while their taxonomy is attached to products.
+	 *
+	 * @testWith [[], true, true]
+	 *           [["product_cat"], false, true]
+	 *           [["product_tag"], true, false]
+	 *           [["product_cat", "product_tag"], false, false]
+	 *
+	 * @param string[] $detached     Taxonomies to detach from products.
+	 * @param bool     $has_category Whether the Categories column is expected.
+	 * @param bool     $has_tag      Whether the Tags column is expected.
+	 */
+	public function test_taxonomy_columns_follow_product_taxonomies( array $detached, bool $has_category, bool $has_tag ): void {
+		$this->detach_product_taxonomies(
+			$detached,
+			function () use ( $has_category, $has_tag ) {
+				$columns = $this->sut->define_columns( array() );
+
+				$this->assertSame( $has_category, isset( $columns['product_cat'] ), 'Categories column' );
+				$this->assertSame( $has_tag, isset( $columns['product_tag'] ), 'Tags column' );
+			}
+		);
+	}
+
+	/**
+	 * @testdox The category filter is only rendered while product categories are attached to products.
+	 *
+	 * @testWith [[], true]
+	 *           [["product_cat"], false]
+	 *
+	 * @param string[] $detached   Taxonomies to detach from products.
+	 * @param bool     $has_filter Whether the category filter is expected.
+	 */
+	public function test_category_filter_follows_product_categories( array $detached, bool $has_filter ): void {
+		$render = new ReflectionMethod( WC_Admin_List_Table_Products::class, 'render_products_category_filter' );
+		if ( PHP_VERSION_ID < 80100 ) {
+			$render->setAccessible( true );
+		}
+
+		$this->detach_product_taxonomies(
+			$detached,
+			function () use ( $render, $has_filter ) {
+				ob_start();
+				$render->invoke( $this->sut );
+				$output = (string) ob_get_clean();
+
+				// wp_dropdown_categories() quotes attributes with single quotes.
+				$this->assertSame( $has_filter, (bool) preg_match( '/<select[^>]+name=[\'"]product_cat[\'"]/', $output ) );
+			}
+		);
+	}
+
+	/**
+	 * Runs a callback with taxonomies detached from products, then attaches them again.
+	 *
+	 * @param string[] $taxonomies Taxonomies to detach.
+	 * @param callable $callback   The callback to run.
+	 */
+	private function detach_product_taxonomies( array $taxonomies, callable $callback ): void {
+		foreach ( $taxonomies as $taxonomy ) {
+			unregister_taxonomy_for_object_type( $taxonomy, 'product' );
+		}
+
+		try {
+			$callback();
+		} finally {
+			foreach ( $taxonomies as $taxonomy ) {
+				register_taxonomy_for_object_type( $taxonomy, 'product' );
+			}
+		}
+	}
+
+	/**
 	 * Tear down.
 	 */
 	public function tearDown(): void {
